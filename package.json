@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
+    "test:regras": "firebase emulators:exec --only firestore --project demo-ens \"node --test tests/regras.test.js\"",
     "dev": "node tools/servidor.js",
-    "dev:local": "node tools/servidor.js --local"
+    "dev:local": "node tools/servidor.js --local",
+    "dev:emulador": "firebase emulators:exec --only auth,firestore --project demo-ens \"node tools/servidor.js --emulador\""
   }
 }

@@ -3,6 +3,7 @@ CLAUDE.md
 PLANO.md
 LEIA-ME.md
 README.md
+docs/
 
 # Regras do Firestore com os e-mails reais dos pais: ficam só no Console do Firebase, fora do git.
 # O modelo sem e-mails reais é o firestore.rules.exemplo (esse vai para o repositório).

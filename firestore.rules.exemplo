@@ -1,24 +1,42 @@
 rules_version = '2';
 
 // MODELO das regras de segurança do Firestore do Calendário ENS.
-// Como usar: copie o conteúdo, troque os e-mails de exemplo pelos e-mails Google reais e cole em
+// Como usar: copie o conteúdo, troque os e-mails de exemplo pelos e-mails reais (em minúsculas) e cole em
 // Console do Firebase → Firestore Database → Regras → Publicar.
 // Os e-mails reais ficam só no Firebase. Se quiser uma cópia local, salve como `firestore.rules`
 // (esse nome está no .gitignore e não vai para o repositório).
 //
-// Só as contas Google listadas em `autorizado()` leem ou gravam. Qualquer outra pessoa,
-// logada ou não, recebe "permissão negada". Nada pode ser apagado pelo app (só esvaziado).
+// Quem lê e grava:
+//   1. os e-mails fixos de `emailFixo()`, que ninguém consegue remover pelo site;
+//   2. os convidados: e-mails que alguém com acesso liberou em "Pessoas com acesso" (coleção `acessos`).
+// Nos dois casos o e-mail precisa estar confirmado. Qualquer outra pessoa, logada ou não, recebe
+// "permissão negada". O calendário não pode ser apagado pelo app (só esvaziado).
+//
+// Testes: npm run test:regras
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function emailDaConta() {
+      return request.auth.token.email.lower();
+    }
+
+    // Use letras minúsculas nesta lista.
+    function emailFixo() {
+      return emailDaConta() in [
+        'pessoa1@exemplo.com',
+        'pessoa2@exemplo.com'
+      ];
+    }
+
+    function convidado() {
+      return exists(/databases/$(database)/documents/acessos/$(emailDaConta()));
+    }
+
     function autorizado() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email in [
-          'pessoa1@exemplo.com',
-          'pessoa2@exemplo.com'
-        ];
+        && (emailFixo() || convidado());
     }
 
     // Um documento por mês, com id "AAAA-MM" (ex.: 2026-08).
@@ -36,6 +54,24 @@ service cloud.firestore {
       allow read: if autorizado();
       allow create, update: if autorizado() && documentoValido(id);
       allow delete: if false;
+    }
+
+    // Um documento por convidado; o id é o e-mail em letras minúsculas.
+    function conviteValido(email) {
+      let d = request.resource.data;
+      return email == email.lower()
+        && email.size() <= 254
+        && email.matches('^[^@/\\s]+@[^@/\\s]+[.][^@/\\s.]+$')
+        && d.keys().hasOnly(['criadoEm', 'criadoPor'])
+        && d.criadoEm == request.time
+        && d.criadoPor == emailDaConta();
+    }
+
+    match /acessos/{email} {
+      allow read: if autorizado();
+      allow create: if autorizado() && conviteValido(email);
+      allow delete: if autorizado();
+      allow update: if false;
     }
 
     // Qualquer outro caminho: bloqueado.

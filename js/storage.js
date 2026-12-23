@@ -1,15 +1,21 @@
 // Camada de dados. A UI só conversa com este módulo, nunca com o Firebase direto.
 //
-// - Firebase configurado (js/firebase-config.js): dados na nuvem, com login Google (storage-firebase.js).
+// - Firebase configurado (js/firebase-config.js): dados na nuvem, com login (storage-firebase.js).
 // - Sem configuração: modo local, dados em localStorage deste aparelho.
 //
 // Interface comum:
-//   iniciar(aoMudarUsuario)          aoMudarUsuario(usuario | null), usuario = { email, nome }
+//   iniciar(aoMudarUsuario)          aoMudarUsuario(usuario | null), usuario = { email, nome, confirmado }
 //   entrar() / sair()
 //   observarMes(ano, mes, aoMudar, aoErro) → função para parar de observar
 //   lerMes(ano, mes) → Promise<doc>
 //   salvarMes(doc) → Promise
 //   listarMeses() → Promise<doc[]>
+//
+// Só no modo nuvem (o modo local não tem login):
+//   entrarComSenha(email, senha) / criarSenha(email, senha) / enviarTrocaDeSenha(email)
+//   enviarConfirmacao() / conferirConfirmacao() → Promise<boolean>
+//   observarAcessos(aoMudar, aoErro) → função para parar; aoMudar([{ email, criadoPor }])
+//   liberarAcesso(email) / removerAcesso(email)
 
 import { firebaseConfig } from './firebase-config.js';
 import { limparDocumento, idDoMes } from './calendar.js';
@@ -29,6 +35,15 @@ export const observarMes = (ano, mes, aoMudar, aoErro) => impl.observarMes(ano, 
 export const lerMes = (ano, mes) => impl.lerMes(ano, mes);
 export const salvarMes = (doc) => impl.salvarMes(limparDocumento(doc));
 export const listarMeses = () => impl.listarMeses();
+
+export const entrarComSenha = (email, senha) => impl.entrarComSenha(email, senha);
+export const criarSenha = (email, senha) => impl.criarSenha(email, senha);
+export const enviarTrocaDeSenha = (email) => impl.enviarTrocaDeSenha(email);
+export const enviarConfirmacao = () => impl.enviarConfirmacao();
+export const conferirConfirmacao = () => impl.conferirConfirmacao();
+export const observarAcessos = (aoMudar, aoErro) => impl.observarAcessos(aoMudar, aoErro);
+export const liberarAcesso = (email) => impl.liberarAcesso(email);
+export const removerAcesso = (email) => impl.removerAcesso(email);
 
 // Preferência do aparelho (não é dado do calendário): último mês editado.
 const CHAVE_ULTIMO = 'ens-cal:ultimo-mes';
@@ -50,7 +65,7 @@ const PREFIXO = 'ens-cal:v1:';
 
 const local = {
   async iniciar(aoMudarUsuario) {
-    aoMudarUsuario({ email: null, nome: 'Este aparelho' });
+    aoMudarUsuario({ email: null, nome: 'Este aparelho', confirmado: true });
   },
   async entrar() {},
   async sair() {},

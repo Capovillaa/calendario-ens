@@ -7,6 +7,7 @@ import {
 import { renderizarImagem } from './render.js';
 import { gerarPng, baixar, compartilhar } from './export.js';
 import * as storage from './storage.js';
+import { normalizarEmail, mensagemDeErro, SENHA_MINIMA } from './acesso.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -27,7 +28,7 @@ const tituloMes = () => `${nomeDoMes(estado.mes)} ${estado.ano}`;
 
 // ---------- Telas ----------
 
-const TELAS = ['carregando', 'login', 'sem-permissao', 'app'];
+const TELAS = ['carregando', 'login', 'confirmar', 'sem-permissao', 'app'];
 
 function mostrarTela(nome) {
   for (const t of TELAS) $(`tela-${t}`).hidden = t !== nome;
@@ -65,13 +66,23 @@ function aoMudarUsuario(usuario) {
   estado.usuario = usuario;
   if (!usuario) {
     pararObservacao();
+    $('dlg-pessoas').close();
     $('btn-menu').hidden = true;
     mostrarTela('login');
+    return;
+  }
+  limparFormSenha();
+  if (!usuario.confirmado) {
+    $('btn-menu').hidden = true;
+    $('email-confirmar').textContent = usuario.email;
+    $('status-confirmar').textContent = '';
+    mostrarTela('confirmar');
     return;
   }
   $('btn-menu').hidden = false;
   const nuvem = storage.modo === 'nuvem';
   $('btn-sair').hidden = !nuvem;
+  $('btn-pessoas').hidden = !nuvem;
   $('info-conta').hidden = !nuvem;
   $('info-conta').textContent = nuvem ? `Conectado como ${usuario.email}` : '';
   mostrarTela('app');
@@ -87,17 +98,137 @@ async function aoEntrar() {
     await storage.entrar();
   } catch (erro) {
     console.error(erro);
-    $('erro-login').textContent = erro?.code === 'auth/unauthorized-domain'
-      ? 'Este endereço do site ainda não foi autorizado no Firebase.'
-      : 'Não foi possível entrar. Verifique a internet e tente de novo.';
+    $('erro-login').textContent = mensagemDeErro(erro?.code);
     $('erro-login').hidden = false;
   } finally {
     $('btn-entrar').disabled = false;
   }
 }
 
+// ---------- E-mail e senha ----------
+
+let criandoSenha = false;
+
+function avisoSenha({ erro = '', status = '' } = {}) {
+  $('erro-senha').textContent = erro;
+  $('erro-senha').hidden = !erro;
+  $('status-senha').textContent = status;
+  $('status-senha').hidden = !status;
+}
+
+function modoSenha(criar) {
+  criandoSenha = criar;
+  $('titulo-senha').textContent = criar ? 'Criar senha' : 'Entrar com e-mail e senha';
+  $('btn-enviar-senha').textContent = criar ? 'Criar senha' : 'Entrar';
+  $('btn-alternar-senha').textContent = criar ? 'Já tenho senha' : 'Primeira vez? Criar senha';
+  $('btn-esqueci').hidden = criar;
+  $('dica-senha').hidden = !criar;
+  $('campo-senha').autocomplete = criar ? 'new-password' : 'current-password';
+  avisoSenha();
+}
+
+function mostrarSenha(visivel) {
+  $('campo-mostrar-senha').checked = visivel;
+  $('campo-senha').type = visivel ? 'text' : 'password';
+}
+
+function limparFormSenha() {
+  $('form-senha').reset();
+  $('form-senha').hidden = true;
+  $('btn-abrir-senha').hidden = false;
+  mostrarSenha(false);
+  modoSenha(false);
+}
+
+function aoAbrirSenha() {
+  $('btn-abrir-senha').hidden = true;
+  $('erro-login').hidden = true;
+  $('form-senha').hidden = false;
+  $('campo-email').focus();
+}
+
+/** Lê o e-mail do formulário; se estiver errado, avisa e devolve null. */
+function emailDigitado() {
+  const email = normalizarEmail($('campo-email').value);
+  if (!email) {
+    avisoSenha({ erro: 'Confira o e-mail. Exemplo: maria@yahoo.com.br' });
+    $('campo-email').focus();
+  }
+  return email;
+}
+
+async function comBotoesSenha(acao) {
+  const botoes = [$('btn-enviar-senha'), $('btn-alternar-senha'), $('btn-esqueci')];
+  botoes.forEach((b) => { b.disabled = true; });
+  try {
+    await acao();
+  } catch (erro) {
+    console.error(erro);
+    avisoSenha({ erro: mensagemDeErro(erro?.code) });
+  } finally {
+    botoes.forEach((b) => { b.disabled = false; });
+  }
+}
+
+function aoEnviarSenha(e) {
+  e.preventDefault();
+  avisoSenha();
+  const email = emailDigitado();
+  if (!email) return;
+  const senha = $('campo-senha').value;
+  if (!senha || (criandoSenha && senha.length < SENHA_MINIMA)) {
+    avisoSenha({ erro: criandoSenha ? mensagemDeErro('auth/weak-password') : 'Digite a sua senha.' });
+    $('campo-senha').focus();
+    return;
+  }
+  const criar = criandoSenha;
+  comBotoesSenha(async () => {
+    if (!criar) { await storage.entrarComSenha(email, senha); return; }
+    await storage.criarSenha(email, senha);
+    await aoEnviarConfirmacao();
+  });
+}
+
+function aoEsquecerSenha() {
+  avisoSenha();
+  const email = emailDigitado();
+  if (!email) return;
+  comBotoesSenha(async () => {
+    await storage.enviarTrocaDeSenha(email);
+    avisoSenha({ status: `Se ${email} tiver cadastro, vai chegar um e-mail com o link para criar outra senha. Olhe também no spam.` });
+  });
+}
+
+async function aoEnviarConfirmacao() {
+  $('btn-reenviar').disabled = true;
+  try {
+    await storage.enviarConfirmacao();
+    $('status-confirmar').textContent = 'E-mail enviado.';
+  } catch (erro) {
+    console.error(erro);
+    $('status-confirmar').textContent = mensagemDeErro(erro?.code);
+  } finally {
+    $('btn-reenviar').disabled = false;
+  }
+}
+
+/** `avisar`: false quando a conferência é automática (a pessoa voltou para o app). */
+async function conferirEmail(avisar) {
+  try {
+    if (await storage.conferirConfirmacao()) {
+      if (!$('tela-confirmar').hidden) aoMudarUsuario({ ...estado.usuario, confirmado: true });
+    } else if (avisar) {
+      $('status-confirmar').textContent = 'Ainda não foi confirmado. Abra o e-mail e toque no link.';
+    }
+  } catch (erro) {
+    console.error(erro);
+    if (avisar) $('status-confirmar').textContent = mensagemDeErro(erro?.code);
+  }
+}
+
 function mostrarSemPermissao() {
   pararObservacao();
+  $('dlg-pessoas').close();
   $('email-sem-permissao').textContent = estado.usuario?.email ?? '';
   $('btn-menu').hidden = true;
   mostrarTela('sem-permissao');
@@ -629,6 +760,105 @@ function aoLimparMes() {
   alterar((doc) => { doc.eventos = []; }, 'Mês limpo');
 }
 
+// ---------- Pessoas com acesso ----------
+
+let pessoas = null; // [{ email, criadoPor }]; null enquanto carrega
+let pararPessoas = null;
+
+const meuEmail = () => estado.usuario?.email?.toLowerCase();
+
+function erroPessoa(texto) {
+  $('erro-pessoa').textContent = texto;
+  $('erro-pessoa').hidden = !texto;
+}
+
+function abrirPessoas() {
+  $('dlg-menu').close();
+  $('form-pessoa').reset();
+  erroPessoa('');
+  pessoas = null;
+  renderizarPessoas();
+  pararPessoas = storage.observarAcessos(
+    (lista) => { pessoas = lista; renderizarPessoas(); },
+    (erro) => {
+      console.error(erro);
+      $('sem-pessoas').textContent = 'Não foi possível carregar a lista. Feche e tente de novo.';
+      $('sem-pessoas').hidden = false;
+    },
+  );
+  $('dlg-pessoas').showModal();
+  $('dlg-pessoas').scrollTop = 0;
+  $('titulo-pessoas').focus();
+}
+
+function aoFecharPessoas() {
+  pararPessoas?.();
+  pararPessoas = null;
+}
+
+function renderizarPessoas() {
+  const itens = (pessoas ?? []).map(({ email, criadoPor }) => {
+    const li = document.createElement('li');
+    li.className = 'pessoa';
+    const textos = document.createElement('span');
+    textos.className = 'pessoa-textos';
+    const nome = document.createElement('span');
+    nome.className = 'pessoa-email';
+    const souEu = email === meuEmail();
+    nome.textContent = souEu ? `${email} (você)` : email;
+    const por = document.createElement('span');
+    por.className = 'pessoa-por';
+    por.textContent = `Liberado por ${criadoPor === meuEmail() ? 'você' : criadoPor}`;
+    textos.append(nome, por);
+    li.append(textos);
+    if (!souEu) {
+      const remover = document.createElement('button');
+      remover.type = 'button';
+      remover.className = 'btn btn-perigo';
+      remover.textContent = 'Remover';
+      remover.setAttribute('aria-label', `Remover o acesso de ${email}`);
+      remover.addEventListener('click', () => aoRemoverPessoa(email));
+      li.append(remover);
+    }
+    return li;
+  });
+  $('lista-pessoas').replaceChildren(...itens);
+  $('sem-pessoas').textContent = pessoas ? 'Ninguém foi liberado pelo site ainda.' : 'Carregando…';
+  $('sem-pessoas').hidden = itens.length > 0;
+}
+
+/** Grava a mudança na lista e avisa. Sem internet, o Firebase só confirma quando sincronizar. */
+async function mudarAcesso(acao, mensagem) {
+  const demorou = setTimeout(() => toast('Sem internet? Vai valer quando a conexão voltar.', 4000), 4000);
+  try {
+    await acao();
+    toast(mensagem, 4000);
+  } catch (erro) {
+    console.error(erro);
+    erroPessoa('Não foi possível mudar o acesso. Tente de novo.');
+  } finally {
+    clearTimeout(demorou);
+  }
+}
+
+function aoLiberarPessoa(e) {
+  e.preventDefault();
+  erroPessoa('');
+  const email = normalizarEmail($('campo-pessoa').value);
+  if (!email) { erroPessoa('Confira o e-mail. Exemplo: maria@yahoo.com.br'); return; }
+  if (email === meuEmail()) { erroPessoa('Este é o seu e-mail. Você já tem acesso.'); return; }
+  if (pessoas?.some((p) => p.email === email)) { erroPessoa('Este e-mail já está liberado.'); return; }
+  if (!confirm(`Liberar o acesso de ${email}?\n\nEssa pessoa vai poder ver e mudar o calendário, e também liberar outras pessoas.`)) return;
+  $('form-pessoa').reset();
+  mudarAcesso(() => storage.liberarAcesso(email), 'Acesso liberado. Agora envie o link do site para a pessoa.');
+}
+
+function aoRemoverPessoa(email) {
+  erroPessoa('');
+  if (!confirm(`Remover o acesso de ${email}?\n\nEssa pessoa não vai mais ver nem mudar o calendário.`)) return;
+  mudarAcesso(() => storage.removerAcesso(email), 'Acesso removido');
+}
+
 // ---------- Dica "Adicione à tela inicial" ----------
 
 const CHAVE_DICA = 'ens-cal:dica-instalar-vista';
@@ -681,6 +911,24 @@ function registrarServiceWorker() {
 function ligarEventos() {
   $('btn-entrar').addEventListener('click', aoEntrar);
   $('btn-trocar-conta').addEventListener('click', () => storage.sair());
+  $('btn-tentar-de-novo').addEventListener('click', () => aoMudarUsuario(estado.usuario));
+
+  $('btn-abrir-senha').addEventListener('click', aoAbrirSenha);
+  $('form-senha').addEventListener('submit', aoEnviarSenha);
+  $('btn-alternar-senha').addEventListener('click', () => modoSenha(!criandoSenha));
+  $('btn-esqueci').addEventListener('click', aoEsquecerSenha);
+  $('campo-mostrar-senha').addEventListener('change', (e) => mostrarSenha(e.target.checked));
+  $('btn-ja-confirmei').addEventListener('click', () => conferirEmail(true));
+  $('btn-reenviar').addEventListener('click', aoEnviarConfirmacao);
+  $('btn-sair-confirmar').addEventListener('click', () => storage.sair());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !$('tela-confirmar').hidden) conferirEmail(false);
+  });
+
+  $('btn-pessoas').addEventListener('click', abrirPessoas);
+  $('dlg-pessoas').addEventListener('close', aoFecharPessoas);
+  $('btn-fechar-pessoas').addEventListener('click', () => $('dlg-pessoas').close());
+  $('form-pessoa').addEventListener('submit', aoLiberarPessoa);
   $('btn-mes-anterior').addEventListener('click', () => mudarMes(-1));
   $('btn-mes-seguinte').addEventListener('click', () => mudarMes(1));
   $('btn-adicionar').addEventListener('click', () => abrirFormulario(null));

@@ -3,7 +3,7 @@
 // Biblioteca do Firebase (versão fixa, nunca muda): cache primeiro.
 // Os dados do calendário não passam por aqui: o Firebase tem o próprio cache.
 
-const CACHE = 'ens-cal-v1';
+const CACHE = 'ens-cal-v2';
 
 const ARQUIVOS = [
   './',
@@ -12,6 +12,7 @@ const ARQUIVOS = [
   'css/imagem.css',
   'css/style.css',
   'js/app.js',
+  'js/acesso.js',
   'js/calendar.js',
   'js/render.js',
   'js/export.js',

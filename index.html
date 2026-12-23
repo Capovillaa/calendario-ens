@@ -37,9 +37,51 @@
     <div class="cartao centro">
       <img src="assets/logo-ens.png" alt="Equipes de Nossa Senhora" width="140" height="140">
       <h1>Calendário ENS</h1>
-      <p>Entre com a sua conta Google para editar o calendário.</p>
-      <button type="button" id="btn-entrar" class="btn btn-primario">Entrar com Google</button>
+      <p>Entre para editar o calendário.</p>
+      <div class="pilha">
+        <button type="button" id="btn-entrar" class="btn btn-primario btn-largo">Entrar com Google</button>
+        <button type="button" id="btn-abrir-senha" class="btn btn-secundario btn-largo">Entrar com e-mail e senha</button>
+      </div>
       <p id="erro-login" class="erro" role="alert" hidden></p>
+
+      <form id="form-senha" class="form-senha" novalidate hidden>
+        <h2 id="titulo-senha">Entrar com e-mail e senha</h2>
+        <label class="campo">
+          <span class="rotulo">E-mail</span>
+          <input type="email" id="campo-email" name="email" maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false">
+        </label>
+        <label class="campo">
+          <span class="rotulo">Senha</span>
+          <input type="password" id="campo-senha" name="senha" autocomplete="current-password" autocapitalize="none" spellcheck="false">
+          <span id="dica-senha" class="dica" hidden>Invente uma senha com pelo menos 8 caracteres.</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="campo-mostrar-senha">
+          <span>Mostrar a senha</span>
+        </label>
+        <p id="erro-senha" class="erro" role="alert" hidden></p>
+        <p id="status-senha" class="aviso" role="status" hidden></p>
+        <div class="pilha">
+          <button type="submit" id="btn-enviar-senha" class="btn btn-primario btn-largo">Entrar</button>
+          <button type="button" id="btn-alternar-senha" class="btn btn-secundario btn-largo">Primeira vez? Criar senha</button>
+          <button type="button" id="btn-esqueci" class="btn btn-secundario btn-largo">Esqueci a senha</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Conta criada com e-mail e senha, falta abrir o link de confirmação -->
+  <section id="tela-confirmar" class="tela" hidden>
+    <div class="cartao centro">
+      <h1>Confirme o seu e-mail</h1>
+      <p>Abra o e-mail que enviamos para <strong id="email-confirmar" class="email"></strong> e toque no link. Depois volte aqui.</p>
+      <p>Não achou? Olhe também na caixa de <strong>spam</strong>.</p>
+      <div class="pilha">
+        <button type="button" id="btn-ja-confirmei" class="btn btn-primario btn-largo">Já confirmei</button>
+        <button type="button" id="btn-reenviar" class="btn btn-secundario btn-largo">Enviar o e-mail de novo</button>
+        <button type="button" id="btn-sair-confirmar" class="btn btn-secundario btn-largo">Entrar com outra conta</button>
+      </div>
+      <p id="status-confirmar" class="status" role="status"></p>
     </div>
   </section>
 
@@ -47,9 +89,12 @@
   <section id="tela-sem-permissao" class="tela" hidden>
     <div class="cartao centro">
       <h1>Conta sem permissão</h1>
-      <p>A conta <strong id="email-sem-permissao"></strong> não está liberada para editar este calendário.</p>
-      <p>Peça ao Gabriel para liberar este e-mail, ou entre com outra conta.</p>
-      <button type="button" id="btn-trocar-conta" class="btn btn-primario">Entrar com outra conta</button>
+      <p>A conta <strong id="email-sem-permissao" class="email"></strong> não está liberada para editar este calendário.</p>
+      <p>Peça a alguém que já usa o calendário para liberar este e-mail em <strong>Mais opções → Pessoas com acesso</strong>.</p>
+      <div class="pilha">
+        <button type="button" id="btn-tentar-de-novo" class="btn btn-primario btn-largo">Já liberaram, tentar de novo</button>
+        <button type="button" id="btn-trocar-conta" class="btn btn-secundario btn-largo">Entrar com outra conta</button>
+      </div>
     </div>
   </section>
 
@@ -143,6 +188,7 @@
   <dialog id="dlg-menu" class="dialogo" aria-labelledby="titulo-menu">
     <h2 id="titulo-menu">Mais opções</h2>
     <div class="menu">
+      <button type="button" id="btn-pessoas" class="btn btn-secundario btn-largo" hidden>Pessoas com acesso</button>
       <button type="button" id="btn-copiar" class="btn btn-secundario btn-largo">Copiar eventos do mês anterior</button>
       <button type="button" id="btn-backup" class="btn btn-secundario btn-largo">Fazer backup</button>
       <button type="button" id="btn-restaurar" class="btn btn-secundario btn-largo">Restaurar backup</button>
@@ -152,6 +198,27 @@
       <button type="button" id="btn-fechar-menu" class="btn btn-primario btn-largo">Fechar</button>
     </div>
     <input type="file" id="arquivo-backup" accept="application/json,.json" hidden>
+  </dialog>
+
+  <!-- Pessoas com acesso (só no modo nuvem) -->
+  <dialog id="dlg-pessoas" class="dialogo" aria-labelledby="titulo-pessoas">
+    <h2 id="titulo-pessoas" tabindex="-1">Pessoas com acesso</h2>
+    <form id="form-pessoa" novalidate>
+      <label class="campo">
+        <span class="rotulo">E-mail da pessoa</span>
+        <input type="email" id="campo-pessoa" name="pessoa" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done">
+        <span class="dica">Pode ser Gmail, Yahoo, Outlook ou qualquer outro.</span>
+      </label>
+      <p id="erro-pessoa" class="erro" role="alert" hidden></p>
+      <button type="submit" class="btn btn-primario btn-largo">Liberar acesso</button>
+    </form>
+    <h3 class="subtitulo">Quem já foi liberado</h3>
+    <ul id="lista-pessoas" class="lista-eventos"></ul>
+    <p id="sem-pessoas" class="vazio"></p>
+    <p class="dica">Quem criou o calendário sempre tem acesso e não aparece nesta lista.</p>
+    <div class="menu">
+      <button type="button" id="btn-fechar-pessoas" class="btn btn-secundario btn-largo">Fechar</button>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

@@ -102,6 +102,30 @@ button, input, select { font: inherit; color: inherit; }
 .linha-botoes { display: flex; gap: 10px; flex-wrap: wrap; }
 .linha-botoes .btn { flex: 1 1 140px; }
 
+.pilha { display: grid; gap: 12px; }
+
+/* ---------- Login com senha e pessoas com acesso ---------- */
+
+.form-senha { text-align: left; margin-top: 24px; padding-top: 4px; border-top: 2px solid var(--linha); }
+.form-senha .erro, #form-pessoa .erro { margin: 0 0 16px; }
+.cartao .aviso { margin-bottom: 16px; }
+.email { overflow-wrap: anywhere; }
+.subtitulo { font-size: 19px; font-weight: 700; margin: 28px 0 12px; }
+.pessoa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2px solid var(--linha);
+  border-radius: var(--raio);
+}
+.pessoa-textos { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.pessoa-email { display: block; font-weight: 700; }
+.pessoa-por { display: block; font-size: 16px; color: var(--texto-2); }
+.pessoa .btn { min-height: 48px; padding: 6px 14px; font-size: 17px; flex-shrink: 0; }
+#dlg-pessoas .menu { margin-top: 20px; }
+
 /* ---------- Avisos ---------- */
 
 .aviso {
@@ -222,7 +246,7 @@ button, input, select { font: inherit; color: inherit; }
 .opcional { font-weight: 400; color: var(--texto-2); }
 .dica { display: block; color: var(--texto-2); font-size: 16px; margin-top: 6px; }
 
-.campo input[type=text] {
+.campo input:is([type=text], [type=email], [type=password]) {
   width: 100%;
   min-height: 56px;
   padding: 10px 14px;
@@ -231,7 +255,7 @@ button, input, select { font: inherit; color: inherit; }
   background: #fff;
   font-size: 19px;
 }
-.campo input[type=text]:focus { border-color: var(--azul); outline: none; box-shadow: 0 0 0 3px rgba(43, 85, 181, .25); }
+.campo input:is([type=text], [type=email], [type=password]):focus { border-color: var(--azul); outline: none; box-shadow: 0 0 0 3px rgba(43, 85, 181, .25); }
 
 .check {
   display: flex;

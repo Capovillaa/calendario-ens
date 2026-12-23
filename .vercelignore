@@ -3,6 +3,8 @@ referencias/
 tests/
 tools/
 .claude/
+docs/
 *.md
 package.json
+firebase.json
 firestore.rules*
